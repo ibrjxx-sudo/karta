@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0d1b2a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="كارتا">
+    <title>كارتا - تسجيل نقاط ألعاب الورق</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" id="faviconLink" href="icons/1.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" id="appleTouchIcon" href="icons/1.png" sizes="180x180">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="bg-pattern" id="bgPattern"></div>
+    <div class="dynamic-bg" id="dynamicBg">
+        <img id="dynamicBgImage" alt="" style="display:none;">
+        <video id="dynamicBgVideo" muted loop playsinline style="display:none;"></video>
+        <div class="dynamic-bg-overlay"></div>
+    </div>
+    <div class="floating-cards">
+        <span class="card-float suit-spade">♠</span>
+        <span class="card-float suit-heart">♥</span>
+        <span class="card-float suit-diamond">♦</span>
+        <span class="card-float suit-club">♣</span>
+        <span class="card-float suit-spade">♠</span>
+        <span class="card-float suit-heart">♥</span>
+    </div>
+
+    <!-- الصفحة الرئيسية (اختيار اللعبة) -->
+    <section class="page page-home active" id="page-home">
+        <div class="home-top-bar">
+            <div class="top-bar-spacer"></div>
+            <div class="top-bar-center"></div>
+            <button class="home-menu-btn" onclick="toggleHomeMenu()" title="القائمة">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="12" cy="5" r="1"></circle>
+                    <circle cx="12" cy="19" r="1"></circle>
+                </svg>
+            </button>
+        </div>
+
+        <div class="home-menu-overlay" id="homeMenuOverlay" onclick="toggleHomeMenu()"></div>
+        <div class="home-menu" id="homeMenu">
+            <div class="home-menu-header">
+                <h3>القائمة</h3>
+                <button class="home-menu-close" onclick="toggleHomeMenu()">✕</button>
+            </div>
+            <div class="home-menu-items">
+                <button class="home-menu-item" onclick="openGamesHistory()">
+                    <span class="home-menu-icon">📜</span>
+                    <span>سجل الألعاب السابقة</span>
+                </button>
+                <button class="home-menu-item" onclick="clearGamesHistory()">
+                    <span class="home-menu-icon">🗑️</span>
+                    <span>مسح سجل الألعاب</span>
+                </button>
+                <div class="home-menu-divider"></div>
+                <button class="home-menu-item" onclick="openWhatsApp()">
+                    <span class="home-menu-icon">💬</span>
+                    <span>تواصل مع كارتا</span>
+                </button>
+                <button class="home-menu-item" onclick="showAbout()">
+                    <span class="home-menu-icon">ℹ️</span>
+                    <span>عن التطبيق</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="logo-container animate-fade-in-down">
+            <img class="app-icon" id="appIcon" alt="كارتا" hidden>
+            <div class="logo-main">
+                <span class="logo-suit suit-heart">♥</span>
+                <h1 class="logo-text">كارتا</h1>
+                <span class="logo-suit suit-spade">♠</span>
+            </div>
+            <p class="logo-subtitle">KARTA</p>
+            <p class="slogan">تسجيل نقاط ألعاب الورق</p>
+        </div>
+
+        <div class="section-title animate-fade-in">
+            <div class="title-line"></div>
+            <h2>اختر اللعبة</h2>
+            <div class="title-line"></div>
+        </div>
+
+        <div class="games-grid animate-scale-in">
+            <button class="game-card trix-card" onclick="selectGame('طرنيب')">
+                <div class="game-icon-wrap">
+                    <span class="game-icon">♠</span>
+                </div>
+                <div class="game-info">
+                    <h3 class="game-name">طرنيب</h3>
+                    <p class="game-desc">لعبة التفكير والشراكة</p>
+                </div>
+                <div class="game-arrow">←</div>
+            </button>
+
+            <button class="game-card banakl-card" onclick="selectGame('بناكل')">
+                <div class="game-icon-wrap">
+                    <span class="game-icon">♣</span>
+                </div>
+                <div class="game-info">
+                    <h3 class="game-name">بناكل</h3>
+                    <p class="game-desc">لعبة النقاط والاستراتيجية</p>
+                </div>
+                <div class="game-arrow">←</div>
+            </button>
+
+            <button class="game-card hand-card" onclick="selectGame('هاند')">
+                <div class="game-icon-wrap">
+                    <span class="game-icon">♥</span>
+                </div>
+                <div class="game-info">
+                    <h3 class="game-name">هاند</h3>
+                    <p class="game-desc">لعبة السرعة والتحدي</p>
+                </div>
+                <div class="game-arrow">←</div>
+            </button>
+
+            <button class="game-card tricks-card" onclick="selectGame('تريكس')">
+                <div class="game-icon-wrap">
+                    <span class="game-icon">♦</span>
+                </div>
+                <div class="game-info">
+                    <h3 class="game-name">تريكس</h3>
+                    <p class="game-desc">لعبة الموهبة والمهارة</p>
+                </div>
+                <div class="game-arrow">←</div>
+            </button>
+        </div>
+
+        <div class="home-bottom-actions animate-fade-in-up">
+            <button class="btn-whatsapp modern-whatsapp" onclick="openWhatsApp()">
+                <span class="whatsapp-label">
+                    <svg class="whatsapp-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                    </svg>
+                    <span>تواصل مع كارتا</span>
+                </span>
+            </button>
+        </div>
+
+        <div class="footer-brand animate-fade-in-up">
+            <p>© كارتا 2026 - صمم بحب ♥</p>
+        </div>
+    </section>
+            
+    <!-- صفحة إعدادات اللعبة -->
+    <section class="page page-settings" id="page-settings">
+        <header class="app-header animate-slide-down">
+            <button class="back-btn" onclick="goToHome()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+            <h2 class="header-title" id="settingsGameTitle">إعدادات اللعبة</h2>
+            <div class="header-placeholder"></div>
+        </header>
+
+        <div class="settings-content">
+            <div class="settings-card animate-slide-up">
+                <div class="settings-header">
+                    <span class="settings-icon" id="settingsIcon">♠♥♦♣</span>
+                    <h3 id="settingsGameName">إعدادات اللعبة</h3>
+                    <p id="settingsSubtitle">اختر الخيارات المناسبة للعبة</p>
+                </div>
+
+                <!-- إعدادات الطرنيب: عدد الجولات -->
+                <div class="settings-section" id="trixRoundsSection" style="display:none;">
+                    <label class="settings-section-title">عدد الجولات</label>
+                    <div class="options-grid">
+                        <button class="option-btn" data-rounds="31" onclick="selectRounds(this, 31)">
+                            <span class="option-main">31</span>
+                            <span class="option-sub">جولة قياسية</span>
+                        </button>
+                        <button class="option-btn" data-rounds="21" onclick="selectRounds(this, 21)">
+                            <span class="option-main">21</span>
+                            <span class="option-sub">جولة سريعة</span>
+                        </button>
+                        <button class="option-btn" data-rounds="41" onclick="selectRounds(this, 41)">
+                            <span class="option-main">41</span>
+                            <span class="option-sub">جولة طويلة</span>
+                        </button>
+                        <button class="option-btn option-custom" onclick="toggleCustomRounds()">
+                            <span class="option-main">⋯</span>
+                            <span class="option-sub">عدد آخر</span>
+                        </button>
+                    </div>
+                    <div class="custom-input-wrap" id="customRoundsWrap" style="display:none;">
+                        <div class="input-wrapper">
+                            <span class="input-icon">🎯</span>
+                            <input type="number" id="customRoundsInput" min="5" max="999" value="15" oninput="updateCustomRounds()">
+                        </div>
+                        <span class="custom-hint">أدخل عدد الجولات</span>
+                    </div>
+                </div>
+
+                <!-- إعدادات التريكس: نوع اللعبة -->
+                <div class="settings-section" id="tricksTypeSection" style="display:none;">
+                    <label class="settings-section-title">نوع اللعبة</label>
+                    <div class="options-stack">
+                        <button class="option-btn-wide" data-tricks="complex-single" onclick="selectTricksType(this, 'complex-single')">
+                            <span class="option-badge">CF</span>
+                            <div class="option-info">
+                                <span class="option-main">كملبس فردي</span>
+                                <span class="option-sub">لعبة فردية كاملة المشاوير</span>
+                            </div>
+                        </button>
+                        <button class="option-btn-wide" data-tricks="complex-team" onclick="selectTricksType(this, 'complex-team')">
+                            <span class="option-badge">CT</span>
+                            <div class="option-info">
+                                <span class="option-main">كملبس شراكة</span>
+                                <span class="option-sub">لعبة كاملة بالمشاركة بالفرق</span>
+                            </div>
+                        </button>
+                        <button class="option-btn-wide" data-tricks="trix-single" onclick="selectTricksType(this, 'trix-single')">
+                            <span class="option-badge">TF</span>
+                            <div class="option-info">
+                                <span class="option-main">تريكس فردي</span>
+                                <span class="option-sub">لعبة فردية بنظام تريكس</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- إعدادات بناكل: طريقة التسجيل -->
+                <div class="settings-section" id="banaklModeSection" style="display:none;">
+                    <label class="settings-section-title">طريقة التسجيل</label>
+                    <div class="options-stack">
+                        <button class="option-btn-wide selected" data-banakl="standard" onclick="selectBanaklType(this, 'standard')">
+                            <span class="option-badge">BN</span>
+                            <div class="option-info">
+                                <span class="option-main">بناكل قياسي</span>
+                                <span class="option-sub">نقاط الورق + العقوبات</span>
+                            </div>
+                        </button>
+                        <button class="option-btn-wide" data-banakl="advanced" onclick="selectBanaklType(this, 'advanced')">
+                            <span class="option-badge">BA</span>
+                            <div class="option-info">
+                                <span class="option-main">بناكل متقدم</span>
+                                <span class="option-sub">مع حساب الحروف والشركاء</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- إعدادات هاند: طريقة التسجيل -->
+                <div class="settings-section" id="handModeSection" style="display:none;">
+                    <label class="settings-section-title">طريقة التسجيل</label>
+                    <div class="options-stack">
+                        <button class="option-btn-wide selected" data-hand="normal" onclick="selectHandType(this, 'normal')">
+                            <span class="option-badge">HN</span>
+                            <div class="option-info">
+                                <span class="option-main">هاند عادي</span>
+                                <span class="option-sub">تسجيل نقاط كل يد</span>
+                            </div>
+                        </button>
+                        <button class="option-btn-wide" data-hand="fast" onclick="selectHandType(this, 'fast')">
+                            <span class="option-badge">HF</span>
+                            <div class="option-info">
+                                <span class="option-main">هاند سريع</span>
+                                <span class="option-sub">بنظام الجولات السريعة</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- إعدادات الطرنيب: طريقة التسجيل -->
+                <div class="settings-section" id="trixModeSection" style="display:none;">
+                    <label class="settings-section-title">طريقة التسجيل</label>
+                    <div class="options-stack">
+                        <button class="option-btn-wide selected" data-trix="standard" onclick="selectTrixMode(this, 'standard')">
+                            <span class="option-badge">TS</span>
+                            <div class="option-info">
+                                <span class="option-main">طرنيب قياسي</span>
+                                <span class="option-sub">النظام التقليدي بالفرق</span>
+                            </div>
+                        </button>
+                        <button class="option-btn-wide" data-trix="french" onclick="selectTrixMode(this, 'french')">
+                            <span class="option-badge">TF</span>
+                            <div class="option-info">
+                                <span class="option-main">طرنيب فرنسي</span>
+                                <span class="option-sub">بنظام الـ 252 نقطة</span>
+                            </div>
+                        </button>
+                        <button class="option-btn-wide" data-trix="baraji" onclick="selectTrixMode(this, 'baraji')">
+                            <span class="option-badge">TB</span>
+                            <div class="option-info">
+                                <span class="option-main">طرنيب براجي</span>
+                                <span class="option-sub">مع نقاط التعويض</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="settings-actions">
+                    <button class="btn btn-danger" onclick="goToHome()">
+                        <span class="btn-icon">✕</span>
+                        <span>إلغاء</span>
+                    </button>
+                    <button class="btn btn-success" onclick="confirmGameSettings()">
+                        <span>متابعة</span>
+                        <span class="btn-icon">→</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- صفحة تسجيل اللاعبين -->
+    <section class="page page-register" id="page-register">
+        <header class="app-header animate-slide-down">
+            <button class="back-btn" onclick="backToSettings()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+            <h2 class="header-title" id="currentGameTitle">طرنيب</h2>
+            <div class="header-placeholder"></div>
+        </header>
+
+        <div class="register-content">
+            <div class="register-card animate-slide-up">
+                <div class="register-header">
+                    <span class="register-icon">♠♥♦♣</span>
+                    <h3>تسجيل معلومات اللاعبين</h3>
+                    <p id="registerSubtitle">أدخل أسماء اللاعبين للبدء</p>
+                </div>
+
+                <div class="players-inputs" id="playersInputs">
+                    <div class="player-input-group" data-slot="1">
+                        <label class="player-label">اللاعب الأول (س)</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon suit-spade">♠</span>
+                            <input type="text" class="player-input" id="player1" placeholder="أدخل الاسم" maxlength="20">
+                        </div>
+                    </div>
+                    <div class="player-input-group" data-slot="2">
+                        <label class="player-label">اللاعب الثاني (١)</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon suit-heart">♥</span>
+                            <input type="text" class="player-input" id="player2" placeholder="أدخل الاسم" maxlength="20">
+                        </div>
+                    </div>
+                    <div class="player-input-group player-extra-group" data-slot="3" style="display:none;">
+                        <label class="player-label">اللاعب الثالث</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon suit-club">♣</span>
+                            <input type="text" class="player-input" id="player3" placeholder="أدخل الاسم" maxlength="20">
+                        </div>
+                    </div>
+                    <div class="player-input-group player-extra-group" data-slot="4" style="display:none;">
+                        <label class="player-label">اللاعب الرابع</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon suit-diamond">♦</span>
+                            <input type="text" class="player-input" id="player4" placeholder="أدخل الاسم" maxlength="20">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="teams-toggle-wrap" id="teamsToggleWrap">
+                    <div class="toggle-label">هل اللعبة بالفرق (شركاء)؟</div>
+                    <label class="switch">
+                        <input type="checkbox" id="teamsToggle" onchange="toggleTeams()">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+
+                <div class="register-actions">
+                    <button class="btn btn-danger" onclick="goToHome()">
+                        <span class="btn-icon">✕</span>
+                        <span>إلغاء</span>
+                    </button>
+                    <button class="btn btn-success" onclick="startGame()">
+                        <span>تأكيد</span>
+                        <span class="btn-icon">✓</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- صفحة اللعبة الرئيسية -->
+    <section class="page page-game" id="page-game">
+        <header class="app-header game-header animate-slide-down">
+            <button class="back-btn" onclick="confirmExit()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+            <div class="game-title-wrap">
+                <h2 class="header-title" id="gameTitleLive">طرنيب</h2>
+                <span class="round-counter" id="roundCounter">الجولة 1</span>
+                <span class="settings-badge" id="settingsBadge"></span>
+            </div>
+            <button class="menu-btn" onclick="toggleGameMenu()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="12" cy="5" r="1"></circle>
+                    <circle cx="12" cy="19" r="1"></circle>
+                </svg>
+            </button>
+        </header>
+
+        <div class="game-content">
+            <div class="teams-scores animate-fade-in">
+                <div class="team-card team-s" id="teamSCard">
+                    <div class="team-suit suit-spade">♠</div>
+                    <div class="team-name" id="teamSName">س</div>
+                    <div class="score-box">
+                        <span class="score-value" id="scoreS">0</span>
+                    </div>
+                </div>
+
+                <div class="vs-badge animate-pulse">VS</div>
+
+                <div class="team-card team-l" id="teamLCard">
+                    <div class="team-suit suit-heart">♥</div>
+                    <div class="team-name" id="teamLName">١</div>
+                    <div class="score-box">
+                        <span class="score-value" id="scoreL">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="big-logo-watermark">
+                <div class="watermark-suits">
+                    <span class="wm-suit suit-club">♣</span>
+                    <span class="wm-suit suit-diamond">♦</span>
+                    <span class="wm-suit suit-spade">♠</span>
+                    <span class="wm-suit suit-heart">♥</span>
+                </div>
+                <h1 class="watermark-text">كارتا</h1>
+                <p class="watermark-sub">KARTA</p>
+            </div>
+
+            <div class="history-panel" id="historyPanel">
+                <div class="history-header">
+                    <h4>سجل الجولات</h4>
+                    <button class="btn-clear-history" onclick="clearHistory()">مسح</button>
+                </div>
+                <div class="history-list" id="historyList">
+                    <p class="empty-history">لا توجد جولات مسجلة بعد</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-actions animate-slide-up">
+            <button class="action-btn action-danger pulse-glow" onclick="resetGame()">
+                <div class="action-icon-wrap">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="1 4 1 10 7 10"></polyline>
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                    </svg>
+                </div>
+                <span>إنهاء اللعبة</span>
+            </button>
+
+            <button class="action-btn action-success pulse-glow-success" onclick="openScoreModal()">
+                <div class="action-icon-wrap">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                </div>
+                <span>تسجيل النقاط</span>
+            </button>
+        </div>
+
+        <!-- قائمة اللعبة الجانبية -->
+        <div class="game-menu-overlay" id="gameMenuOverlay" onclick="toggleGameMenu()"></div>
+        <div class="game-menu" id="gameMenu">
+            <div class="menu-header">
+                <h3>الإعدادات</h3>
+                <button class="menu-close" onclick="toggleGameMenu()">✕</button>
+            </div>
+            <div class="menu-items">
+                <button class="menu-item" onclick="toggleHistoryPanel()">
+                    <span class="menu-icon">📋</span>
+                    <span>إظهار/إخفاء السجل</span>
+                </button>
+                <button class="menu-item" onclick="editPlayers()">
+                    <span class="menu-icon">✏️</span>
+                    <span>تعديل أسماء اللاعبين</span>
+                </button>
+                <button class="menu-item" onclick="resetScoresOnly()">
+                    <span class="menu-icon">🔄</span>
+                    <span>إعادة تعيين اللعبة</span>
+                </button>
+                <button class="menu-item" onclick="confirmExit()">
+                    <span class="menu-icon">🏠</span>
+                    <span>العودة للرئيسية</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modal تسجيل النقاط -->
+    <div class="modal-overlay" id="scoreModal">
+        <div class="modal modal-score animate-modal-in">
+            <div class="modal-header">
+                <span class="modal-header-icon">♠♥♦♣</span>
+                <h3>تسجيل النقاط</h3>
+                <p id="modalRoundLabel">الجولة 1</p>
+            </div>
+
+            <div class="modal-body">
+                <div class="score-input-row">
+                    <div class="score-input-group team-s-input">
+                        <div class="input-team-badge suit-spade-badge">
+                            <span>♠</span>
+                        </div>
+                        <label class="input-team-name" id="inputTeamSName">س</label>
+                        <div class="stepper">
+                            <button class="step-btn minus" onclick="stepScore('S', -5)">−</button>
+                            <input type="number" class="score-num-input" id="scoreInputS" value="0" min="-999" max="999">
+                            <button class="step-btn plus" onclick="stepScore('S', 5)">+</button>
+                        </div>
+                        <div class="quick-points">
+                            <button class="chip" onclick="setQuickScore('S', 10)">10</button>
+                            <button class="chip" onclick="setQuickScore('S', 25)">25</button>
+                            <button class="chip" onclick="setQuickScore('S', 50)">50</button>
+                            <button class="chip" onclick="setQuickScore('S', 100)">100</button>
+                        </div>
+                    </div>
+
+                    <div class="score-input-group team-l-input">
+                        <div class="input-team-badge suit-heart-badge">
+                            <span>♥</span>
+                        </div>
+                        <label class="input-team-name" id="inputTeamLName">١</label>
+                        <div class="stepper">
+                            <button class="step-btn minus" onclick="stepScore('L', -5)">−</button>
+                            <input type="number" class="score-num-input" id="scoreInputL" value="0" min="-999" max="999">
+                            <button class="step-btn plus" onclick="stepScore('L', 5)">+</button>
+                        </div>
+                        <div class="quick-points">
+                            <button class="chip" onclick="setQuickScore('L', 10)">10</button>
+                            <button class="chip" onclick="setQuickScore('L', 25)">25</button>
+                            <button class="chip" onclick="setQuickScore('L', 50)">50</button>
+                            <button class="chip" onclick="setQuickScore('L', 100)">100</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-danger" onclick="closeScoreModal()">
+                    <span class="btn-icon">✕</span>
+                    <span>إلغاء</span>
+                </button>
+                <button class="btn btn-success" onclick="saveScore()">
+                    <span>حفظ</span>
+                    <span class="btn-icon">✓</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal تأكيد -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal modal-confirm animate-modal-in">
+            <div class="confirm-icon">⚠️</div>
+            <h3 id="confirmTitle">تأكيد</h3>
+            <p id="confirmMessage">هل أنت متأكد؟</p>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeConfirm()">إلغاء</button>
+                <button class="btn btn-danger" id="confirmYesBtn">تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal الفائز -->
+    <div class="modal-overlay" id="winnerModal">
+        <div class="modal modal-winner animate-modal-in">
+            <div class="confetti">
+                <span class="confetti-piece c1"></span>
+                <span class="confetti-piece c2"></span>
+                <span class="confetti-piece c3"></span>
+                <span class="confetti-piece c4"></span>
+                <span class="confetti-piece c5"></span>
+                <span class="confetti-piece c6"></span>
+                <span class="confetti-piece c7"></span>
+                <span class="confetti-piece c8"></span>
+            </div>
+            <div class="trophy">🏆</div>
+            <h2 id="winnerTitle">🎉 الفائز!</h2>
+            <p id="winnerName" class="winner-name">س</p>
+            <p id="winnerSubtitle" class="winner-subtitle">تم إنهاء اللعبة بنجاح ووصلنا إلى هدف الفوز</p>
+            <p id="winnerScoreText" class="winner-score-text">حقق 0 نقطة — وبلغ هدف الفوز المطلوب (500)</p>
+            <div class="final-scores">
+                <div class="final-score-item">
+                    <span class="final-team suit-spade-badge-mini">♠ <span id="finalSName">س</span></span>
+                    <span class="final-points" id="finalSScore">0</span>
+                </div>
+                <div class="final-score-item">
+                    <span class="final-team suit-heart-badge-mini">♥ <span id="finalLName">١</span></span>
+                    <span class="final-points" id="finalLScore">0</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success w-100" onclick="closeWinnerAndReset()">لعبة جديدة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal سجل الألعاب السابقة -->
+    <div class="modal-overlay" id="gamesHistoryModal">
+        <div class="modal modal-history animate-modal-in">
+            <div class="modal-header history-header">
+                <span class="modal-header-icon">📜</span>
+                <h3>سجل الألعاب السابقة</h3>
+                <p>قائمة بجميع الألعاب المنتهية</p>
+            </div>
+
+            <div class="history-games-list" id="historyGamesList">
+                <p class="empty-history">لا توجد ألعاب سابقة حتى الآن</p>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeGamesHistoryModal()">إغلاق</button>
+                <button class="btn btn-danger" onclick="clearGamesHistory()">
+                    <span class="btn-icon">🗑️</span>
+                    <span>مسح الكل</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal عن التطبيق -->
+    <div class="modal-overlay" id="aboutModal">
+        <div class="modal modal-about animate-modal-in">
+            <div class="about-logo-wrap">
+                <img class="about-app-icon" id="aboutAppIcon" alt="كارتا" hidden>
+                <span class="about-suit suit-heart about-suit-fallback">♥</span>
+                <h2 class="about-title">كارتا</h2>
+                <span class="about-suit suit-spade about-suit-fallback">♠</span>
+            </div>
+            <p class="about-sub">KARTA</p>
+            <p class="about-desc">تطبيق متكامل لتسجيل نقاط ألعاب الورق الشهيرة بتصميم عصير وأنيق.</p>
+            <div class="about-info-grid">
+                <div class="about-info-item">
+                    <span class="about-info-icon">🎴</span>
+                    <div>
+                        <strong>4 ألعاب</strong>
+                        <small>طرنيب - بناكل - هاند - تريكس</small>
+                    </div>
+                </div>
+                <div class="about-info-item">
+                    <span class="about-info-icon">⚙️</span>
+                    <div>
+                        <strong>إعدادات متقدمة</strong>
+                        <small>أنواع تسجيل وعدد جولات</small>
+                    </div>
+                </div>
+                <div class="about-info-item">
+                    <span class="about-info-icon">💾</span>
+                    <div>
+                        <strong>حفظ تلقائي</strong>
+                        <small>سجل الألعاب والنتائج</small>
+                    </div>
+                </div>
+                <div class="about-info-item">
+                    <span class="about-info-icon">🎨</span>
+                    <div>
+                        <strong>خلفيات مخصصة</strong>
+                        <small>صور وفيديوهات لكل لعبة</small>
+                    </div>
+                </div>
+            </div>
+            <div class="about-contact">
+                <span class="about-contact-label">للدعم الفني:</span>
+                <a class="about-contact-link" href="https://wa.me/962780471734" target="_blank" rel="noopener">
+                    💬 واتساب: 00962780471734
+                </a>
+            </div>
+            <p class="about-version">الإصدار 1.0.0 © كارتا 2026</p>
+            <div class="modal-footer">
+                <button class="btn btn-success w-100" onclick="closeAboutModal()">تم</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast إشعارات -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>

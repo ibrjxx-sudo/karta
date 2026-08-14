@@ -1,0 +1,27 @@
+{
+    "name": "كارتا - تسجيل نقاط ألعاب الورق",
+    "short_name": "كارتا",
+    "description": "تطبيق متكامل لتسجيل نقاط ألعاب الورق الشهيرة",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#0d1b2a",
+    "theme_color": "#0d1b2a",
+    "lang": "ar",
+    "dir": "rtl",
+    "icons": [
+        {
+            "src": "icons/1.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icons/1.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ]
+}
