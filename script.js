@@ -36,6 +36,16 @@ const GAME_TO_NUM = {
     'تريكس': 4
 };
 
+const TRIX_CARD_ROWS = [
+    { key: 'شيخ الكبة', weight: -75 },
+    { key: 'شيخ الكبة مدبّل', weight: -150 },
+    { key: 'بنت', weight: -25 },
+    { key: 'بنت مدبّلة', weight: -50 },
+    { key: 'ديناري', weight: -10 },
+    { key: 'ديناري مدبّل', weight: -20 },
+    { key: 'لطشة', weight: 15 }
+];
+
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 const VIDEO_EXT = ['mp4', 'webm', 'mov'];
 const ICON_EXT = ['png', 'jpg', 'jpeg', 'webp', 'ico'];
@@ -43,11 +53,20 @@ const ICON_BASE = 'icons/1';
 
 function $(id) { return document.getElementById(id); }
 
+function withCacheBust(url) {
+    if (!url) return url;
+    const cleanUrl = url.split('?')[0].split('#')[0];
+    const stamp = Date.now() + '-' + Math.random().toString(16).slice(2, 10);
+    const separator = cleanUrl.includes('?') ? '&' : '?';
+    return `${cleanUrl}${separator}v=${encodeURIComponent(stamp)}`;
+}
+
 /* ============================================
    إدارة أيقونة التطبيق من مجلد icons
    ============================================ */
 function getIconMimeType(url) {
-    const ext = url.split('.').pop().toLowerCase();
+    const cleanUrl = url.split('?')[0].split('#')[0];
+    const ext = cleanUrl.split('.').pop().toLowerCase();
     const map = {
         ico: 'image/x-icon',
         png: 'image/png',
@@ -58,11 +77,21 @@ function getIconMimeType(url) {
     return map[ext] || 'image/png';
 }
 
+function probeImageUrl(url) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(url);
+        img.onerror = () => resolve(null);
+        img.src = withCacheBust(url);
+    });
+}
+
 async function findAppIconUrl() {
     for (const ext of ICON_EXT) {
         const url = `${ICON_BASE}.${ext}`;
         try {
-            if (await fileExists(url)) return url;
+            const found = await probeImageUrl(url);
+            if (found) return found;
         } catch (e) {}
     }
     return null;
@@ -119,17 +148,20 @@ function updateManifestIcons(iconUrl) {
 function showAppIconInUI(iconUrl) {
     const appIcon = $('appIcon');
     const aboutIcon = $('aboutAppIcon');
+    const splashLogo = $('splashLogo');
     const logoContainer = document.querySelector('.logo-container');
     const aboutWrap = document.querySelector('.about-logo-wrap');
+    const freshIconUrl = withCacheBust(iconUrl);
 
     const applyIcon = (img) => {
         if (!img) return;
-        img.src = iconUrl;
+        img.src = freshIconUrl;
         img.hidden = false;
     };
 
     applyIcon(appIcon);
     applyIcon(aboutIcon);
+    applyIcon(splashLogo);
 
     if (logoContainer) logoContainer.classList.add('has-app-icon');
     if (aboutWrap) aboutWrap.classList.add('has-app-icon');
@@ -139,10 +171,11 @@ async function initAppIcon() {
     const iconUrl = await findAppIconUrl();
     if (!iconUrl) return;
 
-    setHeadIcon('icon', iconUrl);
-    setHeadIcon('apple-touch-icon', iconUrl);
-    updateManifestIcons(iconUrl);
-    showAppIconInUI(iconUrl);
+    const freshIconUrl = withCacheBust(iconUrl);
+    setHeadIcon('icon', freshIconUrl);
+    setHeadIcon('apple-touch-icon', freshIconUrl);
+    updateManifestIcons(freshIconUrl);
+    showAppIconInUI(freshIconUrl);
 }
 
 /* ============================================
@@ -171,17 +204,53 @@ function clearBackground() {
     currentBgVideo = null;
 }
 
+function getAssetCandidates(url) {
+    const list = new Set([url]);
+    const normalized = url.replace(/\\/g, '/');
+    const slashIndex = normalized.lastIndexOf('/');
+    const fileName = slashIndex >= 0 ? normalized.slice(slashIndex + 1) : normalized;
+    const dotIndex = fileName.lastIndexOf('.');
+
+    if (dotIndex > -1) {
+        const baseName = fileName.slice(0, dotIndex);
+        const ext = fileName.slice(dotIndex + 1);
+        const variants = Array.from(new Set([ext, ext.toLowerCase(), ext.toUpperCase()]));
+        const prefixes = Array.from(new Set([baseName, baseName.toLowerCase(), baseName.toUpperCase()]));
+        const directory = normalized.slice(0, slashIndex + 1);
+
+        prefixes.forEach(prefix => {
+            variants.forEach(extVariant => {
+                list.add(`${directory}${prefix}.${extVariant}`);
+            });
+        });
+    }
+
+    return [...list];
+}
+
 function fileExists(url) {
-    return new Promise((resolve) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('HEAD', url, true);
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState === 4) {
-                resolve(xhr.status !== 404);
-            }
-        };
-        xhr.onerror = function () { resolve(false); };
-        xhr.send();
+    return new Promise(async (resolve) => {
+        const candidates = getAssetCandidates(url);
+
+        for (const candidate of candidates) {
+            try {
+                const head = await fetch(candidate, { method: 'HEAD', cache: 'no-store' });
+                if (head.ok) {
+                    resolve(true);
+                    return;
+                }
+            } catch (e) {}
+
+            try {
+                const data = await fetch(candidate, { cache: 'no-store' });
+                if (data.ok) {
+                    resolve(true);
+                    return;
+                }
+            } catch (e) {}
+        }
+
+        resolve(false);
     });
 }
 
@@ -194,34 +263,38 @@ async function setGameBackground(gameName) {
     const img = $('dynamicBgImage');
     const video = $('dynamicBgVideo');
 
-    for (const ext of VIDEO_EXT) {
-        const url = `backgrounds/${num}.${ext}`;
-        try {
-            const exists = await fileExists(url);
-            if (exists) {
-                video.src = url;
-                video.style.display = 'block';
-                video.play().catch(() => {});
-                bg.classList.add('active');
-                currentBgVideo = video;
-                return;
-            }
-        } catch (e) {}
+    const videoUrl = await (async () => {
+        for (const ext of VIDEO_EXT) {
+            const url = `backgrounds/${num}.${ext}`;
+            if (await fileExists(url)) return url;
+        }
+        return null;
+    })();
+
+    if (videoUrl) {
+        video.src = withCacheBust(videoUrl);
+        video.style.display = 'block';
+        video.play().catch(() => {});
+        bg.classList.add('active');
+        currentBgVideo = video;
+        return;
     }
 
-    for (const ext of IMAGE_EXT) {
-        const url = `backgrounds/${num}.${ext}`;
-        try {
-            const exists = await fileExists(url);
-            if (exists) {
-                img.onload = () => {
-                    img.style.display = 'block';
-                    bg.classList.add('active');
-                };
-                img.src = url;
-                return;
-            }
-        } catch (e) {}
+    const imageUrl = await (async () => {
+        for (const ext of IMAGE_EXT) {
+            const url = `backgrounds/${num}.${ext}`;
+            if (await fileExists(url)) return url;
+        }
+        return null;
+    })();
+
+    if (imageUrl) {
+        const freshImageUrl = withCacheBust(imageUrl);
+        img.onload = () => {
+            img.style.display = 'block';
+            bg.classList.add('active');
+        };
+        img.src = freshImageUrl;
     }
 }
 
@@ -253,6 +326,107 @@ function showAbout() {
 
 function closeAboutModal() {
     $('aboutModal').classList.remove('open');
+}
+
+function toggleRulesMenu() {
+    const menu = $('rulesMenu');
+    if (!menu) return;
+    const isOpen = menu.classList.toggle('open');
+    const wrap = menu.closest('.rules-launcher-wrap');
+    if (wrap) wrap.classList.toggle('open', isOpen);
+    menu.setAttribute('aria-expanded', String(isOpen));
+}
+
+function closeRulesMenu() {
+    const menu = $('rulesMenu');
+    if (!menu) return;
+    menu.classList.remove('open');
+    menu.setAttribute('aria-expanded', 'false');
+    const wrap = menu.closest('.rules-launcher-wrap');
+    if (wrap) wrap.classList.remove('open');
+}
+
+function getRulesText(gameName) {
+    const rulesMap = {
+        'طرنيب': {
+            title: 'قوانين لعبة الطرنيب',
+            items: [
+                'لعبة الطرنيب تُلعب عادةً بأربعة لاعبين على شكل فريقين، وتوزع بطاقات الـ 52 بطاقة بالتساوي بحيث يحصل كل لاعب على 13 بطاقة.',
+                'يبدأ اللاعب الذي يملك أقوى بطاقة في الطلّب أو يختار من يفتح أولاً، وبعد ذلك يتناوب اللعب في اتجاه واحد وفق ترتيب الجولات.',
+                'اللون الذي يختاره اللاعب باسم الطرنيب (Trump) يكون أقوى من بقية الألوان، لذلك أي بطاقة من نفس اللون المختار تفوز على أي بطاقة من ألوان أخرى حتى لو كانت قيمتها أقل.',
+                'في كل شوطة (Trick)، يلعب كل لاعب بطاقة واحدة، فإذا استطاع اللاعب متابعة نفس لون الورقة الأولى يلزم أن يلعب من نفس اللون، وإذا لم يملك هذا اللون في يده فيجوز له اللعب بأي بطاقة.',
+                'تُحسم الشوطة بحسب أعلى قيمة في اللون الأول أو أعلى بطاقة من الطرنيب إذا تم استخدامه، وتُسجل الشوطة لصالح صاحب البطاقة الفائزة.',
+                'تُحسب النقاط بناءً على نوع البطاقات التي جمعها اللاعب أو الفريق داخل الجولات، مع مراعاة قيمة كل بطاقة بحسب نظام اللعبة المستخدم في التطبيق.',
+                'الفوز في الطرنيب يعتمد على التخطيط الجيد، والقدرة على قراءة البطاقات، والحذر من إهدار بطاقات قوية في الوقت الخطأ، لأن كل شوطة مهمة عند الاقتراب من نهاية الجولة.',
+                'عندما يصل مجموع النقاط أو عدد الجولات المحدد في الإعدادات إلى الحد المرسوم، تنتهي اللعبة وتُعلن النتيجة النهائية للفريق أو اللاعب الأعلى رصيداً.'
+            ]
+        },
+        'هاند': {
+            title: 'قوانين لعبة الهند',
+            items: [
+                'لعبة الهند تُلعب بعدد من اللاعبين يتراوح عادةً بين شخصين أو أكثر، وتوزع البطاقات بالتساوي إلى جميع اللاعبين وفق نظام الجولة المختارة في التطبيق.',
+                'الهدف الأساسي هو جمع أكبر عدد ممكن من النقاط أو الفوز بأكبر عدد من الأشواط خلال الجولة، ويُحسب الأداء بناءً على نوع النقاط أو عدد الجولات التي يحققها اللاعب أو الفريق.',
+                'في كل شوطة، يجب أن يلعب اللاعب بطاقة من نفس لون الورقة الأولى إذا كان عنده مثلها، وهذا ما يُعرف بقاعدة متابعة اللون، وإذا لم يوجد لديه نفس اللون فيجوز له أن يلعب أي بطاقة لتجاوز الشوطة أو حفظ نقاطه.',
+                'تُسجل النقاط بحسب قيمة البطاقات التي يتم جمعها، وتُحسب الشوطة لصاحب أعلى قيمة أو حسب القاعدة المتفق عليها بين اللاعبين في نفس الجولة.',
+                'من المهم أن يراعي اللاعب ترتيب التهديف، فلا يضيع بطاقاته القوية في بداية الجولة قبل أن تثمر، لأن ذلك قد يسبب خسارة شواطٍ لاحقة ويفتح الطريق للفريق المنافس.',
+                'عند انتهاء عدد الجولات المحدد في الإعدادات، تُجمع النتائج، ويُعلن الفائز من جمع أعلى رصيد أو من حقق النجاح في أغلب الشواط وحقق استقراراً أكبر في تسجيل النقاط.',
+                'قوة لعبة الهند تكمن في التوازن بين الهجوم والدفاع، كما تعتمد على قراءة التوزيعات ومراعاة ما تبقى من بطاقات الخصم قبل اتخاذ القرار النهائي في كل دار.'
+            ]
+        },
+        'تريكس': {
+            title: 'قوانين لعبة التريكس',
+            items: [
+                'تُلعب لعبة التريكس باستخدام بطاقات الـ 52 بطاقة، وتوزع بالتساوي على اللاعبين بحيث يوزع كل لاعب عدد متساوٍ من البطاقات حسب عدد المشاركين في الجولة.',
+                'الهدف من اللعبة هو الفوز بالأشواط أو جمع النقاط اللازمة من خلال الاستفادة من بطاقات عالية القيمة، مع الحفاظ على التوازن بين الهجوم والحماية في كل مرحلة من الجولة.',
+                'في كل شوطة، تبدأ ورقة أولى، ثم يلتزم باقي اللاعبين باتباع نفس اللون إذا استطاعوا، وإذا لم يستطيعوا فبإمكانهم اللعب بأي بطاقة أخرى حسب ما يراه مناسباً للحفاظ على المركز أو كسر الشوطة.',
+                'تُحدد قيمة الشوطة بحسب البطاقة الأعلى في اللون المختار أو بحسب القاعدة المتفق عليها في اللعبة، ويُسجل الفائز بالشوطة نقطة أو أكثر حسب نظام اللعبة الداخلي.',
+                'كما في معظم ألعاب الأوراق الترفيهية، يجب أن يكون اللاعب حريصاً على عدم إهدار البطاقات القوية في المراحل الأولى من الجولة، لأن ذلك قد يفتح المجال للفريق المنافس ليجمع الشواط المتتابعة.',
+                'تستمر الجولات حتى الوصول إلى عدد محددٍ من الأشواط أو النقاط وفق إعدادات اللعبة، وعند ذلك تُجمع النتائج، ويُعلن الفائز من حصل على أعلى رصيد في نهاية الجولة النهائية.',
+                'قواعد التريكس تعتمد على الخبرة في التقدير، والقدرة على التنبؤ ببطاقات الخصم، والاعتماد على الذكاء في اختيار اللحظة المناسبة لإرسال بطاقة قوية أو حفظها لمرحلة أكثر حساسية.'
+            ]
+        },
+        'بناكل': {
+            title: 'قوانين لعبة بناكل',
+            items: [
+                'لعبة بناكل من ألعاب الورق التي تعتمد على التوزيع المتساوي للبطاقات بين اللاعبين، مع الالتزام بأن يحصل كل مشارك على عدد معين من البطاقات وفق عدد اللاعبين في الجلوس.',
+                'الهدف من اللعبة هو جمع أكبر عدد من النقاط أو الفوز بأكثر الأشواط في كل جولة، مع المحافظة على التوازن داخل اليد والحد من الأخطاء في استخدام البطاقات عالية القيمة.',
+                'بمجرد توزيع البطاقات، يبدأ اللاعب الذي يملك أول بطاقة مناسبة أو من يفتح الجولة في اللعب، ويتبع الباقون قاعدة متابعة اللون إذا كانت لديهم ورقة من نفس اللون، أما إذا لم تكن لديهم، فله الحق في دفع أي بطاقة حسب خطة اللعب.',
+                'تُحسب النقاط أو الشواط بحسب القاعدة المتفق عليها في أثناء اللعب، وعادةً ما تعتمد على قيمة البطاقات التي يتم جمعها أو على عدد الأشواط التي يحققها كل لاعب أو فريق.',
+                'من أهم ركائز هذه اللعبة هو اتخاذ القرار بحكمة: إذا كانت لديك ورقة قوية، لا تخرجها مبكراً إلا إذا كان هذا هو أفضل خيار؛ لأن احتفاظك ببطاقات قوية قد يمنحك السيطرة في أوقات حاسمة من الجولة.',
+                'في نهاية العدد المحدد للجولات أو عند الوصول إلى نقطة الفوز المقررة، تُجمع النتائج وتُعلن النتيجة النهائية، ويُصبح اللاعب أو الفريق الأعلى رصيداً هو الفائز.',
+                'لعبة بناكل تمزج بين الحذر والقدرة على التهديد، فهي تعطي قيمة كبيرة للرد الصحيح في الوقت المناسب، ومراعاة حركة الخصم قبل اتخاذ القرار النهائي في كل شوطة.'
+            ]
+        }
+    };
+
+    return rulesMap[gameName] || {
+        title: 'قوانين اللعبة',
+        items: ['لا توجد قوانين مضافة لهذا الاسم حاليًا.']
+    };
+}
+
+function openRulesModal(gameName) {
+    const rules = getRulesText(gameName);
+    const title = $('rulesModalTitle');
+    const content = $('rulesContent');
+
+    if (!title || !content) return;
+
+    title.textContent = rules.title;
+    content.innerHTML = `
+        <h4>${rules.title}</h4>
+        <ul>
+            ${rules.items.map(item => `<li>${item}</li>`).join('')}
+        </ul>
+    `;
+
+    closeRulesMenu();
+    $('rulesModal').classList.add('open');
+}
+
+function closeRulesModal() {
+    const modal = $('rulesModal');
+    if (modal) modal.classList.remove('open');
 }
 
 /* ============================================
@@ -369,10 +543,53 @@ function clearGamesHistory() {
     renderGamesHistory();
 }
 
+function refreshCurrentAppAssets() {
+    if (document.visibilityState !== 'visible') return;
+    initAppIcon();
+    const activeGame = state.currentGame || 'طرنيب';
+    setGameBackground(activeGame);
+}
+
+function startIntroSequence() {
+    const splash = $('appSplash');
+    const badge = $('welcomeBadge');
+    if (!splash) return;
+
+    splash.classList.add('show');
+    splash.classList.remove('hide');
+
+    if (badge) {
+        badge.classList.remove('show', 'hide');
+    }
+
+    window.setTimeout(() => {
+        splash.classList.add('hide');
+        if (badge) {
+            badge.classList.add('show');
+            window.setTimeout(() => badge.classList.add('hide'), 1200);
+        }
+        window.setTimeout(() => {
+            splash.style.display = 'none';
+            if (badge) {
+                window.setTimeout(() => badge.style.display = 'none', 500);
+            }
+        }, 800);
+    }, 2200);
+}
+
 function init() {
     loadFromStorage();
     setupInputs();
     initAppIcon();
+    setTimeout(() => {
+        const defaultBackgroundGame = state.currentGame || 'طرنيب';
+        setGameBackground(defaultBackgroundGame);
+        startIntroSequence();
+    }, 180);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshCurrentAppAssets();
+    });
+    setInterval(refreshCurrentAppAssets, 15000);
 }
 
 function setupInputs() {
@@ -707,12 +924,25 @@ function applyGameData() {
 /* ============================================
    النقاط
    ============================================ */
+function formatSignedScore(value) {
+    const num = Number(value) || 0;
+    return `${num > 0 ? '+' : ''}${num}`;
+}
+
+function getTrixBreakdown(total) {
+    const numericTotal = Number(total) || 0;
+    return {
+        positive: Math.max(0, numericTotal),
+        deduction: Math.max(0, -numericTotal)
+    };
+}
+
 function updateScoreDisplay() {
     const sEl = $('scoreS');
     const lEl = $('scoreL');
 
-    sEl.textContent = state.scores.s;
-    lEl.textContent = state.scores.l;
+    sEl.textContent = formatSignedScore(state.scores.s);
+    lEl.textContent = formatSignedScore(state.scores.l);
 
     sEl.classList.toggle('negative', state.scores.s < 0);
     lEl.classList.toggle('negative', state.scores.l < 0);
@@ -737,6 +967,11 @@ function highlightTeam(team) {
 }
 
 function openScoreModal() {
+    if (state.currentGame === 'تريكس') {
+        openTrixScoreModal();
+        return;
+    }
+
     $('scoreInputS').value = 0;
     $('scoreInputL').value = 0;
     $('modalRoundLabel').textContent = `الجولة ${state.round}`;
@@ -744,8 +979,91 @@ function openScoreModal() {
     setTimeout(() => $('scoreInputS')?.focus(), 250);
 }
 
+function openTrixScoreModal() {
+    const rowsContainer = $('trixScoreRows');
+    if (!rowsContainer) return;
+
+    if (!window.trixRowValues) {
+        window.trixRowValues = {};
+        TRIX_CARD_ROWS.forEach(row => {
+            window.trixRowValues[row.key] = 0;
+        });
+    }
+
+    const positiveInput = $('trixPositiveInput');
+    if (positiveInput) {
+        positiveInput.value = 0;
+    }
+
+    renderTrixScoreRows();
+    updateTrixCalculatedTotal();
+    $('modalRoundLabel').textContent = `الجولة ${state.round}`;
+    $('trixScoreModal').classList.add('open');
+}
+
+function renderTrixScoreRows() {
+    const rowsContainer = $('trixScoreRows');
+    if (!rowsContainer) return;
+
+    rowsContainer.innerHTML = TRIX_CARD_ROWS.map((row) => {
+        const currentValue = Number(window.trixRowValues?.[row.key] || 0);
+        return `
+            <div class="trix-score-row" data-row="${row.key}">
+                <div class="trix-score-stepper">
+                    <button class="trix-step-btn trix-plus" type="button" onclick="setTrixRowValue('${row.key}', ${currentValue + 1})">+</button>
+                    <input
+                        class="trix-score-value-input"
+                        type="number"
+                        step="1"
+                        min="0"
+                        value="${currentValue}"
+                        aria-label="${row.key}"
+                        oninput="setTrixRowValue('${row.key}', this.value)"
+                    >
+                    <button class="trix-step-btn trix-minus" type="button" onclick="setTrixRowValue('${row.key}', ${currentValue - 1})">−</button>
+                </div>
+                <span class="trix-score-label">${row.key}</span>
+            </div>
+        `;
+    }).join('');
+}
+
+function setTrixRowValue(rowKey, value) {
+    if (!window.trixRowValues) {
+        window.trixRowValues = {};
+    }
+
+    const nextValue = Number(value);
+    const safeValue = Number.isFinite(nextValue) ? Math.max(0, nextValue) : 0;
+    window.trixRowValues[rowKey] = safeValue;
+    renderTrixScoreRows();
+    updateTrixCalculatedTotal();
+}
+
+function updateTrixCalculatedTotal() {
+    const resultLabel = $('trixCalculatedTotal');
+    if (!resultLabel) return;
+
+    const positiveBonus = Math.max(0, Number($('trixPositiveInput')?.value || 0));
+    const total = TRIX_CARD_ROWS.reduce((sum, row) => {
+        const selected = Number(window.trixRowValues?.[row.key] || 0);
+        return sum + (selected * row.weight);
+    }, 0) + positiveBonus;
+
+    resultLabel.textContent = formatSignedScore(total);
+}
+
+function getTrixScoreValueForRow(rowKey, value) {
+    const row = TRIX_CARD_ROWS.find(item => item.key === rowKey);
+    if (!row) return 0;
+
+    const signedValue = Number(value) || 0;
+    return signedValue * row.weight;
+}
+
 function closeScoreModal() {
     $('scoreModal').classList.remove('open');
+    $('trixScoreModal').classList.remove('open');
 }
 
 function stepScore(team, step) {
@@ -777,6 +1095,11 @@ function pulseInput(input) {
 }
 
 function saveScore() {
+    if (state.currentGame === 'تريكس') {
+        saveTrixScore();
+        return;
+    }
+
     const sVal = parseInt($('scoreInputS').value) || 0;
     const lVal = parseInt($('scoreInputL').value) || 0;
 
@@ -817,6 +1140,68 @@ function saveScore() {
     const sDelta = sVal > 0 ? `+${sVal}` : sVal;
     const lDelta = lVal > 0 ? `+${lVal}` : lVal;
     showToast(`تم حفظ الجولة ${state.round - 1}: ${state.players.s} ${sDelta} • ${state.players.l} ${lDelta}`, 'success', '✅');
+
+    closeScoreModal();
+    checkWinner();
+}
+
+function saveTrixScore(nextStep = false) {
+    const positiveBonus = Math.max(0, Number($('trixPositiveInput')?.value || 0));
+    const total = TRIX_CARD_ROWS.reduce((sum, row) => {
+        const selected = Number(window.trixRowValues?.[row.key] || 0);
+        return sum + (selected * row.weight);
+    }, 0) + positiveBonus;
+
+    if (total === 0) {
+        showToast('اختر بطاقة واحدة على الأقل أو أدخل قيمة مناسبة', 'info', '⚠️');
+        return;
+    }
+
+    const sVal = total;
+    const lVal = 0;
+
+    state.scores.s += sVal;
+    state.scores.l += lVal;
+
+    const breakdown = getTrixBreakdown(sVal);
+
+    state.history.push({
+        round: state.round,
+        s: sVal,
+        l: lVal,
+        totalS: state.scores.s,
+        totalL: state.scores.l,
+        positive: breakdown.positive,
+        deduction: breakdown.deduction,
+        timestamp: Date.now()
+    });
+
+    state.round++;
+    $('roundCounter').textContent = `الجولة ${state.round}`;
+    $('modalRoundLabel').textContent = `الجولة ${state.round}`;
+
+    updateScoreDisplay();
+    bumpScore('S');
+    renderHistory();
+    saveToStorage();
+    showToast(`تم حفظ نقطة التريكس: ${formatSignedScore(sVal)} • نقاط موجبة: ${breakdown.positive} • نقاط خصم: ${breakdown.deduction}`, 'success', '✅');
+
+    if (window.trixRowValues) {
+        Object.keys(window.trixRowValues).forEach((key) => {
+            window.trixRowValues[key] = 0;
+        });
+    }
+    const positiveInput = $('trixPositiveInput');
+    if (positiveInput) {
+        positiveInput.value = 0;
+    }
+    renderTrixScoreRows();
+    updateTrixCalculatedTotal();
+
+    if (nextStep) {
+        openTrixScoreModal();
+        return;
+    }
 
     closeScoreModal();
     checkWinner();
@@ -1011,6 +1396,14 @@ function getWinningTarget() {
 
 function checkWinner() {
     const target = getWinningTarget();
+
+    if (state.currentGame === 'تريكس') {
+        if (state.scores.s !== 0 || state.scores.l !== 0) {
+            setTimeout(showWinner, 250);
+        }
+        return;
+    }
+
     if (state.scores.s >= target || state.scores.l >= target) {
         setTimeout(showWinner, 250);
     }
@@ -1033,14 +1426,22 @@ function showWinner() {
     const requiredPoints = getWinningTarget();
     const gameName = state.currentGame || 'اللعبة';
 
-    $('winnerTitle').textContent = `🏆 فوز ${gameName}`;
-    $('winnerName').textContent = winnerName;
-    $('winnerSubtitle').textContent = `${winnerName} وصل إلى هدف الفوز في ${gameName} بنجاح!`;
-    $('winnerScoreText').textContent = `حقق ${winnerScore} نقطة من ${requiredPoints} نقطة المطلوبة`;
+    if (state.currentGame === 'تريكس') {
+        $('winnerTitle').textContent = '🏆 فائز الجولة';
+        $('winnerName').textContent = winnerName;
+        $('winnerSubtitle').textContent = `${winnerName} سيطر على الجولة الحالية وحقق أعلى مجموع نقاط!`;
+        $('winnerScoreText').textContent = `نهاية الجولة: ${winnerName} ${formatSignedScore(winnerScore)} نقطة • ${loserScore >= 0 ? '+' : ''}${loserScore} نقطة`;
+    } else {
+        $('winnerTitle').textContent = `🏆 فوز ${gameName}`;
+        $('winnerName').textContent = winnerName;
+        $('winnerSubtitle').textContent = `${winnerName} وصل إلى هدف الفوز في ${gameName} بنجاح!`;
+        $('winnerScoreText').textContent = `حقق ${winnerScore} نقطة من ${requiredPoints} نقطة المطلوبة`;
+    }
+
     $('finalSName').textContent = state.players.s;
     $('finalLName').textContent = state.players.l;
-    $('finalSScore').textContent = state.scores.s;
-    $('finalLScore').textContent = state.scores.l;
+    $('finalSScore').textContent = formatSignedScore(state.scores.s);
+    $('finalLScore').textContent = formatSignedScore(state.scores.l);
 
     $('winnerModal').classList.add('open');
     highlightTeam(winner);
@@ -1135,6 +1536,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (overlay.id === 'gameMenuOverlay') closeGameMenu();
                 if (overlay.id === 'gamesHistoryModal') closeGamesHistoryModal();
                 if (overlay.id === 'aboutModal') closeAboutModal();
+                if (overlay.id === 'rulesModal') closeRulesModal();
             }
         });
     });
@@ -1147,6 +1549,8 @@ document.addEventListener('DOMContentLoaded', () => {
             closeHomeMenu();
             closeGamesHistoryModal();
             closeAboutModal();
+            closeRulesModal();
+            closeRulesMenu();
             if ($('winnerModal').classList.contains('open')) {
                 closeWinnerAndReset();
             }

@@ -2,15 +2,15 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0d1b2a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="كارتا">
     <title>كارتا - تسجيل نقاط ألعاب الورق</title>
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" id="faviconLink" href="icons/1.png" type="image/png" sizes="192x192">
-    <link rel="apple-touch-icon" id="appleTouchIcon" href="icons/1.png" sizes="180x180">
+    <link rel="icon" id="faviconLink" href="icons/1.jpg?v=init" type="image/jpeg" sizes="192x192">
+    <link rel="apple-touch-icon" id="appleTouchIcon" href="icons/1.jpg?v=init" sizes="180x180">
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
 </head>
@@ -28,6 +28,44 @@
         <span class="card-float suit-club">♣</span>
         <span class="card-float suit-spade">♠</span>
         <span class="card-float suit-heart">♥</span>
+    </div>
+
+    <div class="app-splash show" id="appSplash" aria-live="polite" aria-label="شاشة افتتاحية">
+        <div class="splash-motion"></div>
+        <div class="splash-particles">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+        <div class="splash-panel">
+            <div class="splash-glow"></div>
+            <img class="splash-logo" id="splashLogo" alt="كارتا" hidden>
+            <div class="splash-brand">
+                <span class="splash-tag">CARD TABLE</span>
+                <h2>كارتا</h2>
+                <small>تسجيل نقاط ألعاب الورق</small>
+            </div>
+            <div class="splash-bar">
+                <span></span>
+            </div>
+            <div class="splash-meta">
+                <span>♠ طرنيب</span>
+                <span>♥ هاند</span>
+                <span>♦ تريكس</span>
+                <span>♣ بناكل</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="welcome-badge" id="welcomeBadge" aria-live="polite">
+        <div class="welcome-badge-inner">
+            <span class="welcome-badge-pill">KARTA</span>
+            <strong>أهلاً بك في كارتا</strong>
+            <small>جاهز للعب واستعراض النقاط</small>
+        </div>
     </div>
 
     <!-- الصفحة الرئيسية (اختيار اللعبة) -->
@@ -132,6 +170,20 @@
                 </div>
                 <div class="game-arrow">←</div>
             </button>
+        </div>
+
+        <div class="rules-launcher-wrap animate-fade-in-up">
+            <button class="rules-toggle-btn" onclick="toggleRulesMenu()">
+                <span class="rules-toggle-icon">📘</span>
+                <span>قوانين اللعب</span>
+                <span class="rules-toggle-caret">▾</span>
+            </button>
+            <div class="rules-menu" id="rulesMenu" aria-expanded="false">
+                <button class="rules-menu-item" onclick="openRulesModal('طرنيب')">قوانين لعبة الطرنيب</button>
+                <button class="rules-menu-item" onclick="openRulesModal('هاند')">قوانين لعبة الهند</button>
+                <button class="rules-menu-item" onclick="openRulesModal('تريكس')">قوانين لعبة التريكس</button>
+                <button class="rules-menu-item" onclick="openRulesModal('بناكل')">قوانين لعبة بناكل</button>
+            </div>
         </div>
 
         <div class="home-bottom-actions animate-fade-in-up">
@@ -562,6 +614,49 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="trixScoreModal">
+        <div class="modal trix-modal animate-modal-in">
+            <div class="modal-header trix-header">
+                <span class="modal-header-icon">♦</span>
+                <h3>تسجيل النقاط</h3>
+                <p id="modalRoundLabel">الجولة 1</p>
+            </div>
+
+            <div class="trix-score-rows" id="trixScoreRows"></div>
+
+            <div class="trix-card-input-wrap">
+                <div class="trix-total-box">
+                    <span>المجموع:</span>
+                    <strong id="trixCalculatedTotal">0</strong>
+                </div>
+
+                <div class="trix-positive-wrap">
+                    <label class="trix-card-input-label" for="trixPositiveInput">ادخل النقاط الموجبة إن وجدت</label>
+                    <input
+                        id="trixPositiveInput"
+                        type="number"
+                        class="trix-positive-input"
+                        min="0"
+                        value="0"
+                        placeholder="0"
+                        oninput="updateTrixCalculatedTotal()"
+                    >
+                </div>
+            </div>
+
+            <div class="modal-footer trix-footer">
+                <button class="btn btn-danger" onclick="closeScoreModal()">
+                    <span class="btn-icon">✕</span>
+                    <span>إلغاء</span>
+                </button>
+                <button class="btn btn-success" onclick="saveTrixScore(true)">
+                    <span>حفظ وانتقال الى التالي</span>
+                    <span class="btn-icon">✓</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal تأكيد -->
     <div class="modal-overlay" id="confirmModal">
         <div class="modal modal-confirm animate-modal-in">
@@ -588,7 +683,11 @@
                 <span class="confetti-piece c7"></span>
                 <span class="confetti-piece c8"></span>
             </div>
-            <div class="trophy">🏆</div>
+            <div class="winner-header">
+                <div class="winner-badge">🏆</div>
+                <div class="winner-badge-ring"></div>
+            </div>
+            <div class="trophy-glow"></div>
             <h2 id="winnerTitle">🎉 الفائز!</h2>
             <p id="winnerName" class="winner-name">س</p>
             <p id="winnerSubtitle" class="winner-subtitle">تم إنهاء اللعبة بنجاح ووصلنا إلى هدف الفوز</p>
@@ -682,6 +781,23 @@
             <p class="about-version">الإصدار 1.0.0 © كارتا 2026</p>
             <div class="modal-footer">
                 <button class="btn btn-success w-100" onclick="closeAboutModal()">تم</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal قوانين اللعب -->
+    <div class="modal-overlay" id="rulesModal">
+        <div class="modal modal-rules animate-modal-in">
+            <div class="modal-header rules-header">
+                <span class="modal-header-icon">📘</span>
+                <h3 id="rulesModalTitle">قوانين اللعب</h3>
+                <p>ملخص سريع للعبة المختارة</p>
+            </div>
+            <div class="rules-content" id="rulesContent">
+                <p>اختر لعبة لقراءة القواعد.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success w-100" onclick="closeRulesModal()">تم</button>
             </div>
         </div>
     </div>
